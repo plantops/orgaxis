@@ -14,10 +14,8 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -698,58 +696,37 @@ func setupDB(dir string) (string, error) {
 	}
 	return name, nil
 }
-func launchBrowser(url string) {
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	}
-}
 func main() {
-	port := flag.Int("port", 8765, "Local HTTP port (default 8765)")
-	data := flag.String("data", "", "Data directory (default ./data beside executable)")
-	key := flag.String("api-key", "", "API key for local demo (default ORGAXIS_API_KEY or demo-local-key)")
-	noBrowser := flag.Bool("no-browser", false, "Do not open the browser automatically")
-	flag.Parse()
-	if *port < 1 || *port > 65535 {
-		log.Fatal("invalid port")
-	}
-	if *data == "" {
-		ex, e := os.Executable()
-		if e != nil {
-			log.Fatal(e)
-		}
-		*data = filepath.Join(filepath.Dir(ex), "data")
-	}
-	dbPath, e := setupDB(*data)
-	if e != nil {
-		log.Fatal(e)
-	}
-	db, e := openSQLite(dbPath)
-	if e != nil {
-		log.Fatal(e)
-	}
-	defer db.Close()
-	apiKey := *key
-	if apiKey == "" {
-		apiKey = os.Getenv("ORGAXIS_API_KEY")
-	}
-	if apiKey == "" {
-		apiKey = "demo-local-key"
-	}
-	service := &Service{db: db, key: apiKey, port: *port}
-	ln, e := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
-	if e != nil {
-		log.Fatal(e)
-	}
-	defer ln.Close()
-	url := fmt.Sprintf("http://127.0.0.1:%d/", *port)
-	fmt.Println("OrgAxis — Temporal Workforce Demo (synthetic data)")
-	fmt.Println("Hero: " + url)
-	fmt.Println("Pilot App: " + url + "app")
-	fmt.Println("Local database: " + dbPath)
-	fmt.Println("Press Ctrl+C to stop")
-	if !*noBrowser {
-		launchBrowser(url)
-	}
-	server := &http.Server{Handler: service.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 1 << 20}
-	log.Fatal(server.Serve(ln))
+ if err:=run();err!=nil{desktopError(err);os.Exit(1)}
+}
+func run() error {
+ port:=flag.Int("port",8765,"Local HTTP port (default 8765)")
+ data:=flag.String("data","","Data directory (default ./data beside executable)")
+ key:=flag.String("api-key","","API key for local demo (default ORGAXIS_API_KEY or demo-local-key)")
+ noBrowser:=flag.Bool("no-browser",false,"Do not open the browser automatically")
+ flag.Parse()
+ if *port<1||*port>65535{return errors.New("invalid port")}
+ if *data==""{ex,e:=os.Executable();if e!=nil{return e};*data=filepath.Join(filepath.Dir(ex),"data")}
+ abs,e:=filepath.Abs(*data);if e!=nil{return e};*data=abs
+ if e=os.MkdirAll(*data,0700);e!=nil{return e}
+ logPath:=filepath.Join(*data,"orgaxis.log")
+ lf,e:=os.OpenFile(logPath,os.O_APPEND|os.O_CREATE|os.O_WRONLY,0600);if e!=nil{return e}
+ prev:=log.Writer();log.SetOutput(io.MultiWriter(prev,lf))
+ defer func(){log.SetOutput(prev);lf.Close()}()
+ defer func(){if x:=recover();x!=nil{log.Printf("fatal panic: %v",x);panic(x)}}()
+ dbPath,e:=setupDB(*data);if e!=nil{log.Print(e);return e}
+ db,e:=openSQLite(dbPath);if e!=nil{log.Print(e);return e}
+ defer db.Close()
+ apiKey:=*key
+ if apiKey==""{apiKey=os.Getenv("ORGAXIS_API_KEY")}
+ if apiKey==""{apiKey="demo-local-key"}
+ service:=&Service{db:db,key:apiKey,port:*port}
+ ln,e:=net.Listen("tcp",fmt.Sprintf("127.0.0.1:%d",*port));if e!=nil{e=fmt.Errorf("OrgAxis port %d unavailable (another instance may be running): %w",*port,e);log.Print(e);return e}
+ defer ln.Close()
+ url:=fmt.Sprintf("http://127.0.0.1:%d/",*port)
+ log.Printf("OrgAxis synthetic demo: %s; database: %s",url,dbPath)
+ server:=&http.Server{Handler:service.routes(),ReadHeaderTimeout:5*time.Second,ReadTimeout:20*time.Second,WriteTimeout:30*time.Second,IdleTimeout:45*time.Second,MaxHeaderBytes:1<<20}
+ e=runDesktop(server,ln,url,*data,logPath,!*noBrowser)
+ if e!=nil{log.Print(e)}
+ return e
 }

@@ -5,7 +5,7 @@ Standalone demonstration of **Temporal Organization & Workforce** with a sales-f
 ## Windows 10 / no Docker, no Python
 
 1. Extract `OrgAxis-Win10-GoSQLite.zip` to a writable folder, e.g. `C:\OrgAxis`.
-2. Double-click `OrgAxis-Windows10-x64.exe` (or `Start-OrgAxis.cmd`).
+2. Double-click `OrgAxis-Windows10-x64.exe`. It opens the default browser and runs in the Windows notification area with no console window.
 3. Open `http://127.0.0.1:8765/` in a browser.
 4. Click `Mở demo` for `http://127.0.0.1:8765/app` and enter API key `demo-local-key`.
 
@@ -54,7 +54,7 @@ ORGAXIS_DEMO_COMPANY_NAME="Cement Factory Pilot (SYNTHETIC)" \
 python ../seed.py --db assets/seed.sqlite3
 
 go test ./...             # Linux with CGO + libsqlite3
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o OrgAxis-Windows10-x64.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w -H=windowsgui' -o OrgAxis-Windows10-x64.exe .
 ```
 
 The Windows build imports the SQLite implementation from `winsqlite3.dll` bundled with supported Windows 10 versions. The project has no third-party Go dependencies. The Windows binary has been cross-compiled on Linux; **native Win10 execution has not been verified** in the build environment.
@@ -75,3 +75,7 @@ Go API parity is scoped to existing pilot functionality. No payroll, statutory b
 - `assets/docs.html`: API reference
 - `assets/seed.sqlite3`: fictional data used for first-run initialization
 - `main_test.go`: HTTP-level tests against seeded database
+
+## Windows tray
+
+Right-click the tray icon to open the home page, demo, API docs, data folder or log file, or exit. Double-click opens the home page. Exit requests graceful HTTP shutdown before closing SQLite. Log output is appended to `data/orgaxis.log`; startup errors display a Windows dialog. No CMD launcher is required. Windows Explorer may place the icon under hidden notification icons. Existing data files and loopback security boundary remain unchanged. Windows desktop behavior requires native acceptance testing.
