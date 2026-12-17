@@ -711,7 +711,7 @@ func run() error {
  if e=os.MkdirAll(*data,0700);e!=nil{return e}
  logPath:=filepath.Join(*data,"orgaxis.log")
  lf,e:=os.OpenFile(logPath,os.O_APPEND|os.O_CREATE|os.O_WRONLY,0600);if e!=nil{return e}
- prev:=log.Writer();log.SetOutput(io.MultiWriter(prev,lf))
+ prev:=log.Writer();log.SetOutput(io.MultiWriter(lf,prev))
  defer func(){log.SetOutput(prev);lf.Close()}()
  defer func(){if x:=recover();x!=nil{log.Printf("fatal panic: %v",x);panic(x)}}()
  dbPath,e:=setupDB(*data);if e!=nil{log.Print(e);return e}
